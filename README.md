@@ -1,0 +1,100 @@
+# Flujo de Capital
+
+Dashboard local para seguir **hacia dónde rota el capital** entre cripto, IA/semiconductores,
+acciones, oro, bonos y cash.
+
+La premisa: **la capitalización de mercado no es dinero**. Cuando BTC cae 10%, casi todo ese
+valor desaparece por revaluación; no "se va" a otro mercado. Lo único que puede rotar es el
+**flujo neto real**. Por eso el proyecto separa la evidencia en tres niveles:
+
+| Nivel | Qué mide | Ejemplos |
+|---|---|---|
+| 1. Flujo real | Dólares que entran o salen de un vehículo | Creaciones/redenciones de ETFs spot BTC/ETH, oferta de stablecoins, flujo implícito de AUM |
+| 2. Presión (proxy) | Si el volumen cierra comprando o vendiendo. **No son dólares** | Money flow tipo Chaikin por canasta |
+| 3. Fuerza relativa | Qué tema le gana a cuál en precio | Índices base 100, ratios, índice de rotación |
+
+Todo lo que muestra indica **rotación probable**, no el rastreo literal del mismo dólar. No es
+una recomendación de inversión.
+
+## Páginas
+
+| Página | Pregunta que responde |
+|---|---|
+| Portada | Resumen rápido y cómo leer el dashboard |
+| Panorama | ¿Qué canastas suben y hacia cuáles se inclina la presión compradora? |
+| Cripto | ¿Sale dinero real de cripto (ETFs) o se queda esperando en stablecoins? |
+| Rotación temática | ¿El interés se mueve de un tema a otro (por ejemplo, cripto → IA)? |
+
+## Requisitos
+
+- Windows con PowerShell
+- [uv](https://docs.astral.sh/uv/) (instala Python 3.13 y las dependencias)
+
+## Uso
+
+```powershell
+.\run.ps1 actualizar   # descarga todas las fuentes (1 vez al día, después del cierre de bolsa)
+.\run.ps1 dash         # abre el dashboard en http://localhost:8501
+.\run.ps1 test         # pruebas
+.\run.ps1 lint         # ruff
+```
+
+La primera vez, `uv` crea el entorno virtual en `%USERPROFILE%\.venvs\flujo-capital`, fuera de
+la carpeta del proyecto, para que Google Drive no sincronice miles de archivos.
+
+El dashboard **nunca descarga datos**: solo lee la caché local en `data/raw/` (parquet, no
+versionada). Si está vacía, corre primero `actualizar`.
+
+## Fuentes de datos
+
+| Dato | Fuente | Histórico |
+|---|---|---|
+| Flujos de ETFs spot BTC / ETH | [Farside Investors](https://farside.co.uk) | desde ene-2024 / jul-2024 |
+| Oferta de stablecoins | [DefiLlama](https://defillama.com/stablecoins) | completo |
+| Precios y volumen (OHLCV) | Yahoo Finance (`yfinance`) | desde `inicio` en `temas/canastas.yaml` |
+| AUM de ETFs tradicionales | Yahoo Finance (`totalAssets`) | se construye con una foto diaria |
+
+## Canastas
+
+Se definen en [`temas/canastas.yaml`](temas/canastas.yaml). Agregar un tema es agregar un
+bloque con nombre, color, tickers y ETFs, sin tocar código.
+
+## Estructura
+
+```
+app.py                  portada de Streamlit
+pages/                  páginas del dashboard
+ui/comun.py             carga cacheada y estilo de gráficos
+core/                   configuración, caché parquet, fechas (24/7 vs L-V), métricas
+fuentes/cripto/         Farside (flujos ETF) y DefiLlama (stablecoins)
+fuentes/bolsa/          Yahoo: precios y foto diaria de AUM
+analisis/               fuerza relativa, flujos, índice de rotación
+temas/canastas.yaml     definición de las canastas
+scripts/                actualizar_datos.py
+tests/                  pruebas de las funciones de cálculo
+```
+
+La metodología completa (fórmulas de presión, flujo implícito de AUM e índice de rotación)
+está en [GUIA.md](GUIA.md).
+
+## Limitaciones conocidas
+
+- **Flujos de AUM no validados.** El `totalAssets` de Yahoo llega con días de atraso y produce
+  flujos implícitos exagerados. Contra Farside, en IBIT/FBTC/ETHA, exageraron las salidas entre
+  5 y 9 veces. No usar esa sección hasta cambiar de fuente.
+- **El índice de rotación es relativo.** Un destino que cae menos que el origen aparece como
+  "rotación hacia el destino" aunque no reciba dinero. Confirmar siempre que el destino suba en
+  valor absoluto y tenga presión propia.
+- **La presión es un proxy débil** en ETFs de T-bills (rango diario mínimo).
+- **Farside se obtiene por scraping** de HTML y puede cambiar de formato.
+
+## Hoja de ruta
+
+- **Fase 1.5**: arreglos (índice de rotación con confirmación absoluta, AUM desde los emisores,
+  robustez ante fuentes caídas, actualización programada).
+- **Fase 2**: derivados (open interest, funding, liquidaciones), liquidez de la Fed (FRED) y un
+  clasificador de caídas: rotación, risk-off a cash, desapalancamiento o contracción de liquidez.
+- **Fase 3**: atención (Google Trends, Wikipedia) dentro del índice de rotación.
+- **Fase 4**: radar de destinos a nivel de activo individual (traspaso de flujos de ETFs a sus
+  componentes, flujos on-chain por cadena y token).
+- **Fase 5**: validación estadística (estudios de eventos, backtest) y alertas.

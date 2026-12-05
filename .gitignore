@@ -3,3 +3,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .venv/
+
+# Documentos generados (guía en PDF y sus gráficos)
+FlujoCapital_Guia*.pdf
+graf/
