@@ -8,6 +8,7 @@ from __future__ import annotations
 import sys
 import traceback
 
+from analisis import flujos
 from core import cache, config
 from fuentes.bolsa import aum, precios
 from fuentes.cripto import etf_flows, stablecoins
@@ -49,7 +50,13 @@ def _aum():
     nueva = aum.foto_hoy(config.todos_los_etfs())
     todo = aum.anexar(cache.leer("aum_fotos"), nueva)
     cache.guardar(todo, "aum_fotos")
-    return f"({len(nueva)} ETFs hoy; {todo['fecha'].nunique()} días acumulados)"
+    estado, _ = flujos.validar_aum(
+        aum.flujos_implicitos(todo), cache.leer("etf_flows_btc"), cache.leer("etf_flows_eth")
+    )
+    return (
+        f"({len(nueva)} ETFs hoy; {todo['fecha'].nunique()} días acumulados; "
+        f"validación contra Farside: {estado})"
+    )
 
 
 def main() -> int:

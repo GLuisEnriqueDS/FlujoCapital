@@ -49,7 +49,8 @@ tres cosas:
 
 **Flujos reales vs. proxy**
 - *Reales*: creaciones/redenciones de ETFs spot de BTC/ETH (Farside), oferta de stablecoins
-  (DefiLlama) y, desde que empezaste a actualizar, el AUM diario de los ETFs tradicionales.
+  (DefiLlama) y, desde que empezaste a actualizar, el AUM diario de los ETFs tradicionales
+  (este último se contrasta con Farside y solo se muestra como confiable si coincide).
 - *Proxy (presión)*: money flow tipo Chaikin. Mide si el precio cierra en la parte alta o
   baja del día con su volumen. Sirve para comparar canastas sin datos de flujo gratuitos,
   **pero no son dólares**.

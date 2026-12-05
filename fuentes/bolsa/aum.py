@@ -17,6 +17,15 @@ import pandas as pd
 import yfinance as yf
 
 
+def dia_habil(fechas):
+    """Lleva sábados y domingos al viernes anterior: una foto tomada en fin de semana
+    refleja el cierre del último día hábil."""
+    retroceder = pd.offsets.BDay().rollback
+    if isinstance(fechas, pd.Timestamp):
+        return retroceder(fechas)
+    return pd.to_datetime(fechas).map(retroceder)
+
+
 def foto_hoy(etfs: list[str]) -> pd.DataFrame:
     filas = []
     for tk in etfs:
@@ -27,7 +36,7 @@ def foto_hoy(etfs: list[str]) -> pd.DataFrame:
         if info.get("totalAssets"):
             filas.append(
                 {
-                    "fecha": pd.Timestamp(date.today()),
+                    "fecha": dia_habil(pd.Timestamp(date.today())),
                     "ticker": tk,
                     "aum": float(info["totalAssets"]),
                     "precio": info.get("navPrice") or info.get("regularMarketPrice"),
@@ -48,13 +57,18 @@ def anexar(historico: pd.DataFrame | None, nueva: pd.DataFrame) -> pd.DataFrame:
 
 
 def flujos_implicitos(fotos: pd.DataFrame) -> pd.DataFrame:
-    """Flujo implícito entre fotos consecutivas por ticker (USD). Si el AUM no cambió
-    (Yahoo no lo actualizó ese día) el flujo queda NaN, no 0."""
+    """Flujo implícito entre fotos consecutivas por ticker (USD), con la fecha de la foto
+    anterior en 'fecha_previa' (el flujo corresponde al tramo (fecha_previa, fecha]).
+    Las fotos de fin de semana se asignan al viernes. Si el AUM no cambió (Yahoo no lo
+    actualizó) el flujo queda NaN, no 0."""
+    columnas = ["fecha", "fecha_previa", "ticker", "flujo"]
     if fotos is None or fotos.empty:
-        return pd.DataFrame(columns=["fecha", "ticker", "flujo"])
-    f = fotos.sort_values(["ticker", "fecha"]).copy()
+        return pd.DataFrame(columns=columnas)
+    f = fotos.assign(fecha=dia_habil(fotos["fecha"]))
+    f = f.drop_duplicates(subset=["ticker", "fecha"], keep="last").sort_values(["ticker", "fecha"])
     g = f.groupby("ticker")
     aum_prev, precio_prev = g["aum"].shift(), g["precio"].shift()
+    f["fecha_previa"] = g["fecha"].shift()
     f["flujo"] = f["aum"] - aum_prev * (f["precio"] / precio_prev)
     f.loc[f["aum"] == aum_prev, "flujo"] = float("nan")
-    return f.dropna(subset=["flujo"])[["fecha", "ticker", "flujo"]]
+    return f.dropna(subset=["flujo"])[columnas].reset_index(drop=True)

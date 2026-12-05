@@ -56,6 +56,44 @@ def presion(
     return pd.DataFrame(out)
 
 
+TOLERANCIA_ABS_M = 50.0  # $M: diferencias menores se consideran ruido de redondeo/horario
+TOLERANCIA_REL = 0.25  # o hasta 25% del flujo real
+
+
+def validar_aum(
+    flujos_aum: pd.DataFrame, btc: pd.DataFrame | None, eth: pd.DataFrame | None
+) -> tuple[str, pd.DataFrame]:
+    """Compara el flujo implícito por AUM con el flujo real de Farside en los ETFs que tienen
+    ambos datos (IBIT, FBTC, ETHA…), en el mismo tramo (fecha_previa, fecha].
+
+    Devuelve (estado, tabla). Estado según el tramo más reciente con control:
+      'validado'     todos los ETFs de control coinciden dentro de la tolerancia
+      'no_validado'  alguno no coincide: los flujos de AUM no son confiables
+      'sin_control'  no hay ETFs con ambos datos para comparar
+    """
+    columnas = ["fecha", "ticker", "implicito_m", "farside_m", "ok"]
+    vacia = pd.DataFrame(columns=columnas)
+    fuentes = [d for d in (btc, eth) if d is not None]
+    if flujos_aum.empty or not fuentes or "fecha_previa" not in flujos_aum:
+        return "sin_control", vacia
+    farside = pd.concat(fuentes, axis=1)
+    filas = []
+    for r in flujos_aum.itertuples():
+        if r.ticker not in farside.columns or r.ticker == "Total":
+            continue
+        tramo = farside.loc[(farside.index > r.fecha_previa) & (farside.index <= r.fecha), r.ticker]
+        if tramo.empty:
+            continue
+        implicito, real = r.flujo / 1e6, float(tramo.sum())
+        ok = abs(implicito - real) <= max(TOLERANCIA_ABS_M, TOLERANCIA_REL * abs(real))
+        filas.append([r.fecha, r.ticker, round(implicito), round(real), ok])
+    if not filas:
+        return "sin_control", vacia
+    tabla = pd.DataFrame(filas, columns=columnas).sort_values(["fecha", "ticker"])
+    ultimo = tabla[tabla["fecha"] == tabla["fecha"].max()]
+    return ("validado" if ultimo["ok"].all() else "no_validado"), tabla.reset_index(drop=True)
+
+
 def aum_por_canasta(flujos_aum: pd.DataFrame, canastas: dict[str, Canasta]) -> pd.DataFrame:
     """Suma de flujos implícitos de AUM ($M) por canasta y fecha."""
     if flujos_aum.empty:

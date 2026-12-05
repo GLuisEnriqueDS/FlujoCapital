@@ -29,6 +29,8 @@ class Datos:
     etf_cripto: pd.DataFrame
     stables: pd.DataFrame | None
     aum_canasta: pd.DataFrame
+    aum_estado: str  # validado / no_validado / sin_control (ver flujos.validar_aum)
+    aum_validacion: pd.DataFrame
 
 
 def _firma() -> tuple:
@@ -46,7 +48,8 @@ def _cargar(_firma_: tuple, ventana_presion: int) -> Datos | None:
     cierres = fuerza_relativa.cierres(precios, dias)
     btc, eth = cache.leer("etf_flows_btc"), cache.leer("etf_flows_eth")
     st_raw = cache.leer("stablecoins")
-    fotos = cache.leer("aum_fotos")
+    flujos_aum = aum.flujos_implicitos(cache.leer("aum_fotos"))
+    aum_estado, aum_validacion = flujos.validar_aum(flujos_aum, btc, eth)
     return Datos(
         canastas=canastas,
         precios=precios,
@@ -57,7 +60,9 @@ def _cargar(_firma_: tuple, ventana_presion: int) -> Datos | None:
         etf_eth=eth,
         etf_cripto=flujos.etf_cripto(btc, eth),
         stables=None if st_raw is None else flujos.stablecoins_cambio(st_raw["stablecoins_usd"]),
-        aum_canasta=flujos.aum_por_canasta(aum.flujos_implicitos(fotos), canastas),
+        aum_canasta=flujos.aum_por_canasta(flujos_aum, canastas),
+        aum_estado=aum_estado,
+        aum_validacion=aum_validacion,
     )
 
 

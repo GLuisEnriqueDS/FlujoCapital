@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 
 from analisis import indice_rotacion
+from analisis.flujos import validar_aum
 from analisis.fuerza_relativa import indice_canasta, retornos_ventanas
 from core.fechas import acumular_a_dias_bolsa
 from core.metricas import money_flow_diario
@@ -160,3 +161,62 @@ def test_confirmacion_ignora_chequeos_sin_dato():
     assert "conf_presion" not in comp
     assert comp["confirmacion"].dropna().between(0, 1).all()
     assert comp["indice"].between(-100, 100).all()
+
+
+# --- AUM: fechas y validación contra Farside ------------------------------------------------
+
+
+def test_flujo_implicito_lleva_fotos_de_fin_de_semana_al_viernes():
+    fotos = pd.DataFrame(
+        {
+            "fecha": pd.to_datetime(["2026-11-29", "2026-12-05"]),  # domingo, sábado
+            "ticker": ["IBIT", "IBIT"],
+            "aum": [1000.0, 1150.0],
+            "precio": [100.0, 110.0],
+        }
+    )
+    f = flujos_implicitos(fotos)
+    assert f["fecha"].iloc[0] == pd.Timestamp("2026-12-04")
+    assert f["fecha_previa"].iloc[0] == pd.Timestamp("2026-11-27")
+
+
+def _farside(valores: dict[str, list[float]]) -> pd.DataFrame:
+    fechas = pd.bdate_range("2026-11-30", "2026-12-04")
+    return pd.DataFrame(valores, index=fechas)
+
+
+def _flujos(filas: list[tuple[str, float]]) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "fecha": pd.Timestamp("2026-12-04"),
+            "fecha_previa": pd.Timestamp("2026-11-27"),
+            "ticker": [t for t, _ in filas],
+            "flujo": [v for _, v in filas],
+        }
+    )
+
+
+def test_validar_aum_coincide_con_farside():
+    btc = _farside({"IBIT": [-300.0] * 5, "Total": [-300.0] * 5})  # −1,500 $M en la semana
+    estado, tabla = validar_aum(_flujos([("IBIT", -1_450e6), ("GLD", 500e6)]), btc, None)
+    assert estado == "validado"
+    fila = tabla.set_index("ticker").loc["IBIT"]
+    assert fila["implicito_m"] == -1450 and fila["farside_m"] == -1500 and fila["ok"]
+    assert "GLD" not in tabla["ticker"].values  # solo se valida lo que tiene control
+
+
+def test_validar_aum_detecta_flujos_exagerados():
+    btc = _farside({"IBIT": [-300.0] * 5, "FBTC": [-40.0] * 5})
+    eth = _farside({"ETHA": [-54.0] * 5})
+    flujos = _flujos([("IBIT", -7_400e6), ("FBTC", -210e6), ("ETHA", -270e6)])
+    estado, tabla = validar_aum(flujos, btc, eth)
+    assert estado == "no_validado"
+    assert not tabla.set_index("ticker").loc["IBIT", "ok"]
+
+
+def test_validar_aum_sin_control():
+    estado, tabla = validar_aum(_flujos([("GLD", 1e9)]), None, None)
+    assert estado == "sin_control" and tabla.empty
+    assert validar_aum(pd.DataFrame(columns=["fecha", "ticker", "flujo"]), None, None)[0] == (
+        "sin_control"
+    )

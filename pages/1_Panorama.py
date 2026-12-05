@@ -96,7 +96,39 @@ if d.aum_canasta.empty:
         "(en $M) de oro, bonos, cash, IA y acciones."
     )
 else:
-    t = d.aum_canasta.rename(columns=nombres)
-    st.dataframe(t.sort_index(ascending=False).style.format("{:+,.0f}"), width="stretch")
+    t = d.aum_canasta.rename(columns=nombres).sort_index(ascending=False)
+    tabla_aum = t.style.format("{:+,.0f}")
+    validacion = d.aum_validacion.rename(
+        columns={
+            "fecha": "Fecha",
+            "ticker": "ETF",
+            "implicito_m": "Implícito por AUM ($M)",
+            "farside_m": "Real Farside ($M)",
+            "ok": "Coincide",
+        }
+    )
+    if d.aum_estado == "validado":
+        st.dataframe(tabla_aum, width="stretch")
+        st.caption(
+            "Validado: en el último tramo, el flujo implícito de los ETFs cripto coincide con "
+            "el flujo real de Farside."
+        )
+    else:
+        if d.aum_estado == "no_validado":
+            st.warning(
+                "**Flujos de AUM no validados.** En los ETFs que se pueden contrastar con "
+                "Farside, el flujo implícito no coincide con el real. El AUM de Yahoo "
+                "(`totalAssets`) llega con días de atraso y la fórmula convierte ese atraso en "
+                "flujos falsos. No uses estas cifras para sacar conclusiones."
+            )
+        else:
+            st.info(
+                "**Flujos de AUM sin validar.** Todavía no hay un tramo con ETFs cripto en el "
+                "que se pueda comparar el flujo implícito con el real de Farside."
+            )
+        if not validacion.empty:
+            st.dataframe(validacion.set_index(["Fecha", "ETF"]), width="stretch")
+        with st.expander("Ver los flujos por canasta de todas formas (no confiables)"):
+            st.dataframe(tabla_aum, width="stretch")
 
 nota_actualizacion()

@@ -79,9 +79,11 @@ está en [GUIA.md](GUIA.md).
 
 ## Limitaciones conocidas
 
-- **Flujos de AUM no validados.** El `totalAssets` de Yahoo llega con días de atraso y produce
-  flujos implícitos exagerados. Contra Farside, en IBIT/FBTC/ETHA, exageraron las salidas entre
-  5 y 9 veces. No usar esa sección hasta cambiar de fuente.
+- **Flujos de AUM poco confiables.** El `totalAssets` de Yahoo llega con días de atraso y produce
+  flujos implícitos exagerados (contra Farside, en IBIT/FBTC/ETHA, exageraron las salidas entre
+  5 y 9 veces). El dashboard los contrasta automáticamente con Farside en cada actualización y,
+  si no coinciden, los marca como no validados y los oculta. La solución de fondo es cambiar a
+  datos de acciones en circulación de los emisores.
 - **El índice de rotación no está calibrado.** Desde la v2 exige que el tema receptor suba en
   valor absoluto, tenga presión propia y se desacople, pero sus umbrales (±20, ±50, presión
   +0.1) son de criterio y no se han probado contra la historia (pendiente para la Fase 5).
@@ -90,8 +92,9 @@ está en [GUIA.md](GUIA.md).
 
 ## Hoja de ruta
 
-- **Fase 1.5**: arreglos (~~índice de rotación con confirmación absoluta~~ hecho, AUM desde los
-  emisores, robustez ante fuentes caídas, actualización programada).
+- **Fase 1.5**: arreglos (~~índice de rotación con confirmación absoluta~~ hecho,
+  ~~validación del AUM contra Farside~~ hecho, AUM desde los emisores, robustez ante fuentes
+  caídas, actualización programada).
 - **Fase 2**: derivados (open interest, funding, liquidaciones), liquidez de la Fed (FRED) y un
   clasificador de caídas: rotación, risk-off a cash, desapalancamiento o contracción de liquidez.
 - **Fase 3**: atención (Google Trends, Wikipedia) dentro del índice de rotación.
