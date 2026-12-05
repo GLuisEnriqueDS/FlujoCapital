@@ -17,9 +17,15 @@ d = cargar()
 # --- Resumen rápido -------------------------------------------------------------------
 c1, c2, c3, c4 = st.columns(4)
 etf = d.etf_cripto["total"]
-c1.metric("ETFs cripto: último día", f"${etf.iloc[-1]:,.0f}M", help=f"{etf.index[-1]:%d-%b-%Y}")
-c2.metric("ETFs cripto: últimos 20 días", f"${etf.tail(20).sum():,.0f}M")
-if d.stables is not None:
+if etf.empty:
+    c1.metric("ETFs cripto: último día", "Sin datos", help="No hay flujos de Farside en la caché.")
+    c2.metric("ETFs cripto: últimos 20 días", "Sin datos")
+else:
+    c1.metric("ETFs cripto: último día", f"${etf.iloc[-1]:,.0f}M", help=f"{etf.index[-1]:%d-%b-%Y}")
+    c2.metric("ETFs cripto: últimos 20 días", f"${etf.tail(20).sum():,.0f}M")
+if d.stables is None:
+    c3.metric("Stablecoins: oferta", "Sin datos", help="No hay datos de DefiLlama en la caché.")
+else:
     s = d.stables["oferta_b"]
     c3.metric(
         "Stablecoins: oferta",

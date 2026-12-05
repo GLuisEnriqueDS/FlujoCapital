@@ -15,12 +15,17 @@ from core.metricas import money_flow_diario
 
 
 def etf_cripto(btc: pd.DataFrame | None, eth: pd.DataFrame | None) -> pd.DataFrame:
-    """Flujo diario neto ($M) de ETFs spot: columnas btc, eth, total."""
+    """Flujo diario neto ($M) de ETFs spot: columnas btc, eth, total. Sin datos de Farside
+    devuelve una tabla vacía con índice de fechas, para que las páginas puedan filtrarla."""
     partes = {}
     if btc is not None:
         partes["btc"] = btc["Total"]
     if eth is not None:
         partes["eth"] = eth["Total"]
+    if not partes:
+        return pd.DataFrame(
+            columns=["btc", "eth", "total"], index=pd.DatetimeIndex([]), dtype=float
+        )
     df = pd.DataFrame(partes).fillna(0.0)
     df["total"] = df.sum(axis=1)
     return df
