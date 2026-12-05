@@ -1,5 +1,6 @@
 """Rotación temática: ¿el interés se mueve de un tema a otro (p. ej. cripto → IA)?"""
 
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -37,6 +38,8 @@ comp = indice_rotacion.calcular(
     d.etf_cripto["total"] if not d.etf_cripto.empty else None,
 )
 actual = comp["indice"].dropna()
+ultimo = comp.iloc[-1]
+receptor = destino if ultimo["relativo"] >= 0 else origen
 
 # --- Índice actual ------------------------------------------------------------------------
 k1, k2, k3 = st.columns(3)
@@ -45,28 +48,44 @@ k1.metric(
     f"{actual.iloc[-1]:+.0f}",
     f"{actual.iloc[-1] - actual.iloc[-6]:+.0f} vs hace 1 semana",
 )
+k1.caption(
+    f"Relativo {ultimo['relativo']:+.0f} × confirmación {ultimo['confirmacion']:.0%}. "
+    "El relativo solo dice quién le gana a quién."
+)
 k2.markdown(f"**Lectura**\n\n{indice_rotacion.lectura(actual.iloc[-1])}")
-ultimos = comp.drop(columns="indice").iloc[-1].dropna()
-etiquetas = {
-    "rendimiento": "Rendimiento relativo",
-    "presion": "Presión relativa",
-    "etf_cripto": "Flujo ETFs cripto",
-}
+k2.markdown(
+    f"**¿{nombres[receptor]} está absorbiendo capital?**\n\n"
+    + "\n".join(
+        f"- {'✅' if ultimo[c] == 1 else '❌'} {texto}"
+        for c, texto in indice_rotacion.CONFIRMACIONES.items()
+        if c in comp and pd.notna(ultimo[c])
+    )
+)
 k3.markdown(
-    "**Componentes (z-score)**\n\n"
-    + "\n".join(f"- {etiquetas.get(k, k)}: {v:+.2f}" for k, v in ultimos.items())
+    "**Componentes del relativo (z-score)**\n\n"
+    + "\n".join(
+        f"- {texto}: {ultimo[c]:+.2f}"
+        for c, texto in indice_rotacion.COMPONENTES.items()
+        if c in comp and pd.notna(ultimo[c])
+    )
 )
 
 st.subheader("Índice de rotación")
-serie = actual.loc[actual.index >= desde]
-fig = go.Figure(
-    go.Scatter(
-        x=serie.index,
-        y=serie.values,
-        name="Índice",
-        line_color="#257de0",
-        hovertemplate="%{y:+.0f}<extra></extra>",
-    )
+tramo = comp.loc[comp.index >= desde]
+fig = go.Figure()
+fig.add_scatter(
+    x=tramo.index,
+    y=tramo["relativo"],
+    name="Relativo (sin confirmar)",
+    line=dict(color="gray", dash="dot", width=1.5),
+    hovertemplate="Relativo: %{y:+.0f}<extra></extra>",
+)
+fig.add_scatter(
+    x=tramo.index,
+    y=tramo["indice"],
+    name="Índice confirmado",
+    line_color="#257de0",
+    hovertemplate="Índice: %{y:+.0f}<extra></extra>",
 )
 for y, op in ((0, 0.6), (50, 0.25), (-50, 0.25)):
     fig.add_hline(y=y, line_width=1, line_color="gray", opacity=op)
@@ -75,8 +94,11 @@ st.plotly_chart(
     estilo(fig, 360, f"← hacia {nombres[origen]} · hacia {nombres[destino]} →"), width="stretch"
 )
 st.caption(
-    "+50 o más: rotación fuerte hacia el destino. −50 o menos: hacia el origen. "
-    "Es una señal de régimen; no prueba que el mismo dólar pasó de un tema al otro."
+    "Índice = relativo × confirmación. La confirmación es la fracción de chequeos que cumple el "
+    "tema receptor: que suba en valor absoluto, que tenga presión compradora propia y que se "
+    "desacople del otro tema. Si las dos canastas caen, la que cae menos no cuenta como destino. "
+    "+50 o más: rotación fuerte hacia el destino; −50 o menos: hacia el origen. Es una señal de "
+    "régimen; no prueba que el mismo dólar pasó de un tema al otro."
 )
 
 # --- Ratio y correlación ------------------------------------------------------------------

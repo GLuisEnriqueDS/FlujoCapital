@@ -82,16 +82,16 @@ está en [GUIA.md](GUIA.md).
 - **Flujos de AUM no validados.** El `totalAssets` de Yahoo llega con días de atraso y produce
   flujos implícitos exagerados. Contra Farside, en IBIT/FBTC/ETHA, exageraron las salidas entre
   5 y 9 veces. No usar esa sección hasta cambiar de fuente.
-- **El índice de rotación es relativo.** Un destino que cae menos que el origen aparece como
-  "rotación hacia el destino" aunque no reciba dinero. Confirmar siempre que el destino suba en
-  valor absoluto y tenga presión propia.
+- **El índice de rotación no está calibrado.** Desde la v2 exige que el tema receptor suba en
+  valor absoluto, tenga presión propia y se desacople, pero sus umbrales (±20, ±50, presión
+  +0.1) son de criterio y no se han probado contra la historia (pendiente para la Fase 5).
 - **La presión es un proxy débil** en ETFs de T-bills (rango diario mínimo).
 - **Farside se obtiene por scraping** de HTML y puede cambiar de formato.
 
 ## Hoja de ruta
 
-- **Fase 1.5**: arreglos (índice de rotación con confirmación absoluta, AUM desde los emisores,
-  robustez ante fuentes caídas, actualización programada).
+- **Fase 1.5**: arreglos (~~índice de rotación con confirmación absoluta~~ hecho, AUM desde los
+  emisores, robustez ante fuentes caídas, actualización programada).
 - **Fase 2**: derivados (open interest, funding, liquidaciones), liquidez de la Fed (FRED) y un
   clasificador de caídas: rotación, risk-off a cash, desapalancamiento o contracción de liquidez.
 - **Fase 3**: atención (Google Trends, Wikipedia) dentro del índice de rotación.

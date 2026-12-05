@@ -67,9 +67,18 @@ tests/
 - **Presión**: Σ(CLV × volumen $) / Σ(volumen $) en la ventana. CLV = dónde cierra el precio dentro
   del rango del día (−1 en el mínimo, +1 en el máximo). Los fines de semana de cripto se suman al lunes.
 - **Flujo implícito de AUM**: `AUM_t − AUM_{t−1} × precio_t/precio_{t−1}`.
-- **Índice de rotación (v1)**: promedio de z-scores (contra el último año) de:
-  rendimiento relativo, presión relativa y, si interviene cripto, flujo de ETFs cripto.
-  Se calcula como `100 × tanh(z̄/2)`. Lectura: ±20 moderado, ±50 fuerte.
+- **Índice de rotación (v2)** = `relativo × confirmación`.
+  - **Relativo** (era el índice v1): promedio de z-scores (contra el último año) de
+    rendimiento relativo, presión relativa y, si interviene cripto, flujo de ETFs cripto.
+    Se calcula como `100 × tanh(z̄/2)`. Solo dice quién le gana a quién: si ambos temas caen,
+    el que cae menos aparece como "destino" aunque no reciba dinero.
+  - **Confirmación** (0 a 1): fracción de chequeos que cumple el tema receptor (el destino si el
+    relativo es positivo, el origen si es negativo), entre los que tienen dato:
+    1. sube en valor absoluto en la ventana (log-retorno > 0);
+    2. tiene presión compradora propia ≥ +0.1;
+    3. su correlación de 60 días con el otro tema bajó frente a hace una ventana (se desacoplan).
+  - Lectura: ±20 moderado, ±50 fuerte. Los chequeos son binarios, así que el índice se mueve
+    a saltos de un tercio del relativo.
 
 ## Hoja de ruta
 

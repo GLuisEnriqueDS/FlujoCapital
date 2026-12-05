@@ -97,3 +97,66 @@ def test_indice_rotacion_acotado_y_direccion():
     # rotación sostenida hacia IA con aceleración al final → índice final positivo
     idx.iloc[-20:, 1] *= np.linspace(1, 1.3, 20)
     assert indice_rotacion.calcular(idx, pres, "cripto", "ia", 20)["indice"].iloc[-1] > 0
+
+
+def _dos_canastas(final_origen: float, final_destino: float, n: int = 400) -> pd.DataFrame:
+    """Dos canastas con un factor común y ruido propio que divergen en los últimos 20 días:
+    cada una termina multiplicada por final_origen / final_destino (0.6 = cae 40%)."""
+    fechas = pd.bdate_range("2025-01-01", periods=n)
+    rng = np.random.default_rng(1)
+    comun = np.cumsum(rng.normal(0, 0.01, n))
+    idx = pd.DataFrame(
+        {
+            "cripto": 100 * np.exp(comun + np.cumsum(rng.normal(0, 0.005, n))),
+            "ia": 100 * np.exp(comun + np.cumsum(rng.normal(0, 0.005, n))),
+        },
+        index=fechas,
+    )
+    idx.iloc[-20:, 0] *= np.linspace(1, final_origen, 20)
+    idx.iloc[-20:, 1] *= np.linspace(1, final_destino, 20)
+    return idx
+
+
+def test_rotacion_destino_que_cae_menos_no_cuenta_como_rotacion():
+    """La trampa del índice relativo: ambos caen, el destino cae menos y no tiene presión
+    compradora. El relativo marca rotación hacia el destino; el índice confirmado no."""
+    idx = _dos_canastas(0.6, 0.9)
+    pres = pd.DataFrame({"cripto": -0.2, "ia": -0.05}, index=idx.index)
+    comp = indice_rotacion.calcular(idx, pres, "cripto", "ia", 20)
+    ultimo = comp.iloc[-1]
+    assert ultimo["relativo"] > 20
+    assert ultimo["conf_absoluto"] == 0.0  # el destino no sube
+    assert ultimo["conf_presion"] == 0.0  # ni tiene presión compradora propia
+    assert abs(ultimo["indice"]) < abs(ultimo["relativo"])
+    assert ultimo["confirmacion"] <= 1 / 3
+
+
+def test_rotacion_real_se_confirma():
+    """El destino sube en absoluto y con presión compradora: se confirma."""
+    idx = _dos_canastas(0.8, 1.3)
+    pres = pd.DataFrame({"cripto": -0.2, "ia": 0.25}, index=idx.index)
+    ultimo = indice_rotacion.calcular(idx, pres, "cripto", "ia", 20).iloc[-1]
+    assert ultimo["conf_absoluto"] == 1.0
+    assert ultimo["conf_presion"] == 1.0
+    assert ultimo["indice"] > 0
+    assert ultimo["confirmacion"] >= 2 / 3
+
+
+def test_rotacion_hacia_el_origen_se_valida_con_el_origen():
+    """Si el relativo apunta al origen, las confirmaciones se miden sobre el origen."""
+    idx = _dos_canastas(1.3, 0.8)
+    pres = pd.DataFrame({"cripto": 0.25, "ia": -0.2}, index=idx.index)
+    ultimo = indice_rotacion.calcular(idx, pres, "cripto", "ia", 20).iloc[-1]
+    assert ultimo["relativo"] < 0
+    assert ultimo["conf_absoluto"] == 1.0
+    assert ultimo["conf_presion"] == 1.0
+    assert ultimo["indice"] < 0
+
+
+def test_confirmacion_ignora_chequeos_sin_dato():
+    """Sin datos de presión, la confirmación se calcula con los chequeos disponibles."""
+    idx = _dos_canastas(0.8, 1.3)
+    comp = indice_rotacion.calcular(idx, pd.DataFrame(index=idx.index), "cripto", "ia", 20)
+    assert "conf_presion" not in comp
+    assert comp["confirmacion"].dropna().between(0, 1).all()
+    assert comp["indice"].between(-100, 100).all()
