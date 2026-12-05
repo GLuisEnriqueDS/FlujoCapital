@@ -24,6 +24,7 @@ una recomendación de inversión.
 | Panorama | ¿Qué canastas suben y hacia cuáles se inclina la presión compradora? |
 | Cripto | ¿Sale dinero real de cripto (ETFs) o se queda esperando en stablecoins? |
 | Rotación temática | ¿El interés se mueve de un tema a otro (por ejemplo, cripto → IA)? |
+| Radar de destinos | ¿Qué activo concreto (acción, ETF o cripto) está recibiendo el capital que sale de un tema? |
 
 ## Requisitos
 
@@ -49,7 +50,7 @@ una recomendación de inversión.
 Explica conceptos, páginas y fórmulas, y trae una lectura guiada de los datos al 4-dic-2026.
 Es un **caso de estudio con fecha de corte fija**: con otra fecha los números se recalculan
 pero el texto interpretativo de la Parte II no, así que para lecturas nuevas usa la hoja de
-trabajo de la sección 12. Requiere Windows (fuentes Arial).
+trabajo de la sección 13. Requiere Windows (fuentes Arial).
 
 ### Actualización automática
 
@@ -92,7 +93,7 @@ ui/comun.py             carga cacheada y estilo de gráficos
 core/                   configuración, caché parquet, fechas (24/7 vs L-V), métricas
 fuentes/cripto/         Farside (flujos ETF) y DefiLlama (stablecoins)
 fuentes/bolsa/          Yahoo: precios y foto diaria de AUM
-analisis/               fuerza relativa, flujos, índice de rotación
+analisis/               fuerza relativa, flujos, índice de rotación, radar de destinos
 temas/canastas.yaml     definición de las canastas
 scripts/                actualizar_datos.py
 tests/                  pruebas de las funciones de cálculo
@@ -112,6 +113,9 @@ está en [GUIA.md](GUIA.md).
   valor absoluto, tenga presión propia y se desacople, pero sus umbrales (±20, ±50, presión
   +0.1) son de criterio y no se han probado contra la historia (pendiente para la Fase 5).
 - **La presión es un proxy débil** en ETFs de T-bills (rango diario mínimo).
+- **El radar de destinos es una lista de candidatos.** Su universo son solo los activos de las
+  canastas, y fuera de BTC y ETH no hay flujo real por activo: el destino se apoya en presión y
+  precio (niveles 2 y 3).
 - **Farside se obtiene por scraping** de HTML y puede cambiar de formato.
 
 ## Hoja de ruta
@@ -123,6 +127,7 @@ está en [GUIA.md](GUIA.md).
 - **Fase 2**: derivados (open interest, funding, liquidaciones), liquidez de la Fed (FRED) y un
   clasificador de caídas: rotación, risk-off a cash, desapalancamiento o contracción de liquidez.
 - **Fase 3**: atención (Google Trends, Wikipedia) dentro del índice de rotación.
-- **Fase 4**: radar de destinos a nivel de activo individual (traspaso de flujos de ETFs a sus
-  componentes, flujos on-chain por cadena y token).
+- **Fase 4**: radar de destinos a nivel de activo individual (~~v0: chequeos por activo~~ hecho;
+  falta universo ampliable, traspaso de flujos de ETFs a sus componentes, flujos on-chain por
+  cadena y token).
 - **Fase 5**: validación estadística (estudios de eventos, backtest) y alertas.

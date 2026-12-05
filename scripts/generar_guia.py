@@ -4,7 +4,7 @@ La guía es un CASO DE ESTUDIO con fecha de corte fija: todos los datos se recor
 así que regenerarla siempre reproduce el mismo análisis. Las partes I y III son generales, pero
 el resumen y la Parte II (lectura guiada) tienen texto interpretativo escrito para el corte por
 defecto (4-dic-2026). Con otro --corte los números se recalculan y ese texto puede dejar de ser
-cierto: para una lectura nueva usa la hoja de trabajo de la sección 12.
+cierto: para una lectura nueva usa la hoja de trabajo de la sección 13.
 
 Requiere Windows (fuentes Arial de C:\Windows\Fonts) y el grupo de dependencias 'guia'.
 """
@@ -38,7 +38,7 @@ from reportlab.platypus import (  # noqa: E402
     TableStyle,
 )
 
-from analisis import flujos, fuerza_relativa, indice_rotacion  # noqa: E402
+from analisis import flujos, fuerza_relativa, indice_rotacion, radar  # noqa: E402
 from core import cache, config  # noqa: E402
 
 CORTE = pd.Timestamp(ARGS.corte)
@@ -92,6 +92,7 @@ S = {
         textColor=AZUL,
         spaceBefore=10,
         spaceAfter=5,
+        keepWithNext=1,
     ),
     "p": base,
     "bul": ParagraphStyle("bul", parent=base, leftIndent=14, bulletIndent=4, spaceAfter=3),
@@ -290,6 +291,23 @@ comparar = [(r.ticker, r.implicito_m, r.farside_m) for r in aum_tabla.itertuples
 f1 = pd.Timestamp(f_aum["fecha"].max())
 f0 = pd.Timestamp(f_aum.loc[f_aum["fecha"] == f1, "fecha_previa"].min())
 aum_canasta = flujos.aum_por_canasta(f_aum, canastas)
+
+rad = radar.evaluar(
+    precios, indices, canastas, dias, "cripto", 20, {"BTC-USD": etf["btc"], "ETH-USD": etf["eth"]}
+)
+rad_n = rad["veredicto"].value_counts()
+rad_destinos = list(rad.index[rad["veredicto"] == radar.DESTINO_PROBABLE])
+
+
+def rv(tk, c):
+    return rad.loc[tk, c]
+
+
+def marcas(tk):
+    return " · ".join(
+        "Sí" if rv(tk, c) == 1 else "No" if rv(tk, c) == 0 else "—" for c in radar.CHEQUEOS
+    )
+
 
 # =====================================================================================
 # GRÁFICOS
@@ -622,6 +640,69 @@ def g_aum():
     return fig, 2.2
 
 
+def g_radar():
+    fig, ax = plt.subplots(figsize=(ANCHO_IN, 3.6), layout="constrained")
+    ax.fill_between([0, 40], radar.UMBRAL_PRESION, 1, color=AZ, alpha=0.06, lw=0)
+    for ver, (c, mk, et) in {
+        radar.NO_ABSORBE: (RO, "x", "No absorbe (cae)"),
+        radar.DEBIL: (GR, "D", "Débil"),
+        radar.DESTINO_PROBABLE: (AZ, "o", "Destino probable"),
+    }.items():
+        t = rad[rad["veredicto"] == ver]
+        ax.scatter(
+            t["ret_pct"],
+            t["presion"],
+            c=c,
+            marker=mk,
+            s=34,
+            lw=1.4 if mk == "x" else 0.6,
+            edgecolors=None if mk == "x" else "white",
+            label=et,
+            zorder=3,
+        )
+    desplaz = {
+        "SHV": (6, -2),
+        "SGOV": (6, -6),
+        "BIL": (5, -9),
+        "HUT": (5, 5),
+        "CIFR": (-30, -11),
+        "WULF": (4, 5),
+        "AVGO": (4, -10),
+        "NVDA": (5, 4),
+        "GLD": (-30, -3),
+        "IREN": (5, -9),
+        "SOXX": (4, 4),
+    }
+    for tk, off in desplaz.items():
+        if tk in rad.index:
+            ax.annotate(
+                tk,
+                (rv(tk, "ret_pct"), rv(tk, "presion")),
+                xytext=off,
+                textcoords="offset points",
+                fontsize=7.5,
+                color=TXT,
+            )
+    ax.axvline(0, color=GR, lw=0.8)
+    ax.axhline(0, color=GR, lw=0.6)
+    ax.axhline(radar.UMBRAL_PRESION, color=GR, lw=0.7, ls=":")
+    ax.text(
+        39,
+        0.5,
+        "zona de destino: sube y cierra comprando",
+        ha="right",
+        fontsize=7.5,
+        color=AZ,
+    )
+    ax.set_xlim(-30, 40)
+    ax.set_ylim(-0.35, 0.55)
+    ax.set_xlabel("Rendimiento en 20 días hábiles (%)")
+    ax.set_ylabel("Presión compradora")
+    ax.set_title("Radar de destinos con origen Cripto: cada punto es un activo")
+    ax.legend(loc="lower right", fontsize=7.5)
+    return fig, 3.6
+
+
 # =====================================================================================
 # PORTADA, CONTENIDO Y RESUMEN
 # =====================================================================================
@@ -661,10 +742,11 @@ for t in [
     "&nbsp;&nbsp;&nbsp;8. Metodología y fórmulas",
     "<b>Parte II. Demostración: lectura guiada con los datos actuales</b>",
     "&nbsp;&nbsp;&nbsp;9. Paso a paso: Cripto, Panorama, Rotación, validación y diagnóstico",
+    "&nbsp;&nbsp;&nbsp;10. Del mercado al activo: el radar de destinos",
     "<b>Parte III. Análisis del proyecto</b>",
-    "&nbsp;&nbsp;&nbsp;10. Fortalezas, limitaciones y riesgos",
-    "&nbsp;&nbsp;&nbsp;11. Recomendaciones y hoja de ruta",
-    "&nbsp;&nbsp;&nbsp;12. Guía rápida de uso diario, errores comunes y hoja de trabajo",
+    "&nbsp;&nbsp;&nbsp;11. Fortalezas, limitaciones y riesgos",
+    "&nbsp;&nbsp;&nbsp;12. Recomendaciones y hoja de ruta",
+    "&nbsp;&nbsp;&nbsp;13. Guía rápida de uso diario, errores comunes y hoja de trabajo",
 ]:
     p(t)
 story.append(PageBreak())
@@ -726,6 +808,14 @@ tabla(
             f"No. El dashboard los marca como no validados: para IBIT dan {m(comparar[0][1])} "
             f"cuando Farside reporta {m(comparar[0][2])}.",
             "Validación automática",
+        ],
+        [
+            "¿Algún activo concreto lo recibe?",
+            f"Solo T-bills ({', '.join(rad_destinos) or 'ninguno'}). Las mineras HUT "
+            f"({rv('HUT', 'ret_pct'):+.0f}%) y CIFR ({rv('CIFR', 'ret_pct'):+.0f}%) suben fuerte, "
+            "pero sin presión suficiente y cada vez más correlacionadas con cripto. NVDA "
+            f"{rv('NVDA', 'ret_pct'):+.0f}%. Ver sección 10.",
+            "Radar (niveles 2 y 3)",
         ],
     ],
     [3.6, 9.2, 4.2],
@@ -1175,7 +1265,7 @@ bullets(
         "<b>Índice actual</b> (confirmado) y su cambio contra hace una semana. Debajo, cuánto "
         "vale el relativo y qué porcentaje de confirmación tiene.",
         "<b>Lectura</b> del índice en palabras (ver tabla de umbrales abajo).",
-        "<b>¿El receptor está absorbiendo capital?</b>: los tres chequeos con ✅ o ❌. Es lo "
+        "<b>¿El receptor está absorbiendo capital?</b>: los tres chequeos, cumplido o no. Es lo "
         "primero que hay que mirar cuando el relativo es alto.",
         "<b>Componentes del relativo</b>: los z-scores que lo forman, para ver qué lo mueve.",
         "<b>Gráfico del índice</b> de −100 a +100: el confirmado en azul y el relativo en gris "
@@ -1197,6 +1287,22 @@ tabla(
         ["≤ −50", "Rotación fuerte hacia el origen"],
     ],
     [5, 12],
+)
+
+h2("7.5 Radar de destinos: ¿qué activo concreto lo recibe?")
+p(
+    "Baja del nivel de canasta al de activo individual. Se elige un <b>tema de origen</b> (por "
+    "defecto Cripto) y la página evalúa cada acción, ETF o cripto de las demás canastas."
+)
+bullets(
+    [
+        "<b>Estado del origen</b>: su rendimiento y su presión en la ventana (y los ETFs spot si es "
+        "Cripto). Si no cae con presión vendedora, no hay salida que explicar.",
+        "<b>Mapa de candidatos</b>: rendimiento (horizontal) contra presión (vertical). La zona de "
+        "arriba a la derecha es la de destino: sube y cierra comprando.",
+        "<b>Ranking</b> con veredicto, nivel de evidencia, los cuatro chequeos (en la página, con marcas de cumple / no cumple / sin dato), la "
+        "correlación con el origen antes y ahora, y el volumen relativo.",
+    ]
 )
 
 # ---------- 8 ----------
@@ -1259,6 +1365,16 @@ p(
 )
 h2("Correlación")
 formula("ρ = correlación de los retornos diarios de ambas canastas en los últimos 60 días")
+h2("Radar de destinos (por activo)")
+p("Para cada activo fuera del origen, con la misma ventana n:")
+formula("a. Sube:        retorno(activo, n) > 0")
+formula("b. Presión:     Presión(activo) ≥ +0.1     (la misma fórmula, solo ese ticker)")
+formula("c. Desacople:   ρ60(activo, origen) hoy < ρ60 hace n días")
+formula("d. Flujo real:  Σ flujo en dólares en la ventana > 0   (solo con dato confiable)")
+formula("Confirmación = chequeos cumplidos / chequeos con dato")
+formula("Veredicto: no sube → No absorbe; sube y confirmación ≥ 2/3 → Destino probable;")
+formula("           el resto → Débil")
+formula("Volumen × = volumen $ medio de la ventana / volumen $ medio de los 60 días previos")
 
 
 # =====================================================================================
@@ -1590,6 +1706,182 @@ caja(
 )
 
 # =====================================================================================
+# CAPÍTULO 10: RADAR DE DESTINOS
+# =====================================================================================
+story.append(PageBreak())
+h1("10. Del mercado al activo: el radar de destinos")
+p(
+    "La lectura guiada responde a nivel de <b>canasta</b>: sale dinero de cripto y ninguna "
+    "canasta lo está absorbiendo, salvo el cash. La pregunta natural que sigue es más concreta: "
+    "<i>¿hay alguna acción, ETF o cripto en particular hacia la que vaya ese dinero?</i> Una "
+    "canasta puede caer en promedio mientras uno de sus activos recibe capital. Para eso está la "
+    "página <b>Radar de destinos</b>."
+)
+h2("Qué es un destino probable")
+p(
+    "El radar aplica a cada activo los mismos chequeos que el índice de rotación aplica al "
+    "tema receptor, más uno de flujo real cuando existe:"
+)
+tabla(
+    [
+        ["Chequeo", "Qué mide", "Por qué importa"],
+        [
+            "Sube",
+            "Rendimiento positivo en la ventana",
+            "Ganarle a un origen que se hunde no basta: el que cae menos no recibe dinero",
+        ],
+        [
+            "Presión ≥ +0.1",
+            "Cierra en la parte alta del rango con volumen",
+            "Separa una subida con compradores de una subida por falta de vendedores",
+        ],
+        [
+            "Desacople",
+            "Su correlación con el origen baja",
+            "Si recibe el dinero que sale, debería dejar de moverse como el origen",
+        ],
+        [
+            "Flujo real",
+            "Dólares que entraron (ETFs de Farside; AUM solo si se valida)",
+            "Es la única evidencia de nivel 1; hoy solo existe para BTC y ETH",
+        ],
+    ],
+    [2.6, 6.2, 8.2],
+)
+tabla(
+    [
+        ["Veredicto", "Regla", "Cómo tomarlo"],
+        [
+            "Destino probable",
+            "Sube y cumple al menos 2/3 de los chequeos con dato",
+            "Candidato serio. Más creíble si el volumen crece y si otros activos de su canasta "
+            "coinciden",
+        ],
+        [
+            "Débil",
+            "Sube, pero cumple menos de 2/3",
+            "Puede ser una historia propia del activo, no el destino del dinero del origen",
+        ],
+        [
+            "No absorbe (cae)",
+            "No sube en la ventana",
+            "Descartado como destino, aunque le gane al origen",
+        ],
+    ],
+    [3.2, 5.6, 8.2],
+)
+p(
+    "El <b>nivel de evidencia</b> de cada activo es 1 si tiene flujo real positivo, 2 si la "
+    "presión lo confirma y 3 si solo hay precio."
+)
+
+story.append(PageBreak())
+h2(f"Lectura al {fd(hoy_bolsa)}: origen Cripto, ventana de 20 días")
+p(
+    f"De {len(rad)} activos fuera de cripto, <b>{rad_n.get(radar.DESTINO_PROBABLE, 0)}</b> son "
+    f"destino probable, <b>{rad_n.get(radar.DEBIL, 0)}</b> débiles y "
+    f"<b>{rad_n.get(radar.NO_ABSORBE, 0)}</b> no absorben. Cripto cae "
+    f"{abs(ret.loc['cripto', '1 mes']):.0f}% en el mes con presión {pres_hoy['cripto']:+.2f} y "
+    f"{m(flujo20)} en los ETFs spot: el origen sí está perdiendo capital."
+)
+figura("radar", *g_radar())
+filas_r = [
+    [
+        "Activo",
+        "Canasta",
+        "Rend. %",
+        "Presión",
+        "ρ antes → hoy",
+        "Vol. ×",
+        "Sube · Pres. · Desac. · Flujo",
+        "Veredicto",
+    ]
+]
+for tk, r in rad.iterrows():
+    filas_r.append(
+        [
+            f"<b>{tk}</b>",
+            r["nombre_canasta"],
+            f"{r['ret_pct']:+.1f}",
+            f"{r['presion']:+.2f}",
+            f"{r['corr_antes']:+.2f} → {r['corr_hoy']:+.2f}",
+            f"{r['vol_rel']:.2f}",
+            marcas(tk),
+            r["veredicto"],
+        ]
+    )
+tabla(filas_r, [1.5, 2.2, 1.4, 1.7, 2.6, 1.3, 3.3, 3.0])
+nota(
+    "Chequeos: Sí = cumple, No = no cumple, — = sin dato. El flujo real no aplica a ninguno: BTC y ETH, los "
+    "únicos con dato, son el origen. Vol. × mayor que 1 = más volumen en dólares que en los 60 "
+    "días previos."
+)
+
+h2("Cómo leer este caso")
+p(
+    f"<b>1. Los únicos destinos probables son T-bills</b> ({', '.join(rad_destinos) or '—'}). "
+    "Suben poco pero siempre, con presión compradora y correlación con cripto a la baja. Encaja "
+    "con el diagnóstico de la Parte II (risk-off a cash), pero con la misma reserva: el cash pasa "
+    "los chequeos con facilidad y su presión es un proxy débil."
+)
+p(
+    f"<b>2. La trampa de las mineras.</b> HUT ({rv('HUT', 'ret_pct'):+.0f}%) y CIFR "
+    f"({rv('CIFR', 'ret_pct'):+.0f}%) son las que más suben de todo el universo y a primera vista "
+    "parecen el destino perfecto: empresas de cripto que se reconvierten a IA. Pero el radar las "
+    f"deja en <i>débil</i>: su presión ({rv('HUT', 'presion'):+.3f} y "
+    f"{rv('CIFR', 'presion'):+.3f}) queda bajo el umbral de +0.1, su correlación con cripto "
+    f"<b>sube</b> ({rv('HUT', 'corr_antes'):.2f} → {rv('HUT', 'corr_hoy'):.2f} en HUT) y su "
+    f"volumen está <b>por debajo</b> de lo normal ({rv('HUT', 'vol_rel'):.2f}× y "
+    f"{rv('CIFR', 'vol_rel'):.2f}×). Una subida fuerte con poco volumen y cada vez más atada a "
+    "cripto parece una historia propia de esas empresas, no el capital que sale de cripto "
+    "buscando refugio."
+)
+p(
+    f"<b>3. NVDA: mucho volumen, pero vendiendo.</b> Cae {abs(rv('NVDA', 'ret_pct')):.0f}% con "
+    f"{rv('NVDA', 'vol_rel'):.1f} veces su volumen normal y presión neutra "
+    f"({rv('NVDA', 'presion'):+.2f}). Volumen alto no significa entrada de dinero: aquí el "
+    "dinero sale del activo. Lo mismo pasa con el oro (GLD "
+    f"{rv('GLD', 'ret_pct'):+.1f}%, presión {rv('GLD', 'presion'):+.2f}): esta vez no hace de "
+    "refugio."
+)
+p(
+    "<b>4. Nada tiene evidencia de nivel 1.</b> Todo lo que el radar dice del destino es nivel 2 "
+    "o 3. Con origen cripto, la salida sí está medida en dólares; la llegada no."
+)
+caja(
+    "<b>Conclusión del radar:</b> confirma la lectura por canastas. Si el dinero que sale de "
+    "cripto estuviera llegando a algún activo concreto del universo, aparecería como destino "
+    "probable, con volumen creciente y despegándose de cripto. No aparece ninguno fuera de los "
+    "T-bills: la mayor parte del dinero sale del mercado o se queda en efectivo.",
+    fondo=AZUL_CLARO,
+)
+h2("Límites del radar v0")
+bullets(
+    [
+        f"<b>Universo pequeño</b>: solo los {len(rad)} activos de las canastas. Una altcoin o una "
+        "acción fuera de la lista no puede aparecer como destino.",
+        "<b>Sin flujo real para acciones</b>: hasta tener el AUM de los emisores validado, ninguna "
+        "acción o ETF tradicional pasa de nivel 2.",
+        "<b>Umbrales sin calibrar</b> (+0.1 de presión, 2/3 de confirmación) y el mismo sesgo a "
+        "favor del cash que el índice de rotación.",
+        "<b>Candidatos, no pruebas</b>: con datos públicos no se puede seguir un dólar concreto de "
+        "un activo a otro.",
+    ]
+)
+h2("Hacia dónde crece (Fase 4)")
+bullets(
+    [
+        "<b>Universo ampliable</b>: lista configurable de acciones individuales y de las "
+        "principales criptos, además de las canastas.",
+        "<b>Traspaso de flujos de ETFs a sus componentes</b>: si entra dinero a SMH, repartirlo "
+        "entre NVDA, TSMC… según su peso (requiere flujos de emisores confiables).",
+        "<b>On-chain</b> para tokens: entradas y salidas de exchanges y stablecoins por cadena.",
+        "<b>Persistencia</b>: cuántos días seguidos lleva un activo como destino probable; una "
+        "señal que se repite pesa más que la de un día.",
+    ]
+)
+
+# =====================================================================================
 # PARTE III
 # =====================================================================================
 story.append(PageBreak())
@@ -1598,7 +1890,7 @@ story.append(Paragraph("Parte III", S["subt"]))
 story.append(Paragraph("Análisis del proyecto", S["titulo"]))
 story.append(PageBreak())
 
-h1("10. Fortalezas, limitaciones y riesgos")
+h1("11. Fortalezas, limitaciones y riesgos")
 h2("Fortalezas")
 bullets(
     [
@@ -1609,7 +1901,8 @@ bullets(
         "<b>Arquitectura limpia.</b> Fuentes aisladas, descarga separada de la visualización, "
         "canastas configurables sin tocar código, caché que se invalida sola.",
         "<b>Tolerancia a fallas en la descarga</b> y buena alineación de cripto 24/7 con la bolsa.",
-        "<b>Calidad de código</b>: 9 pruebas pasan, lint limpio, documentación en español.",
+        "<b>Calidad de código</b>: 31 pruebas pasan (incluida una que verifica que cada página "
+        "carga aunque falte una fuente), lint limpio, documentación en español.",
     ]
 )
 h2("Limitaciones y riesgos (de más a menos importante)")
@@ -1645,16 +1938,20 @@ p(
     "reservas. Al ponderar por volumen dominan los tickers grandes (NVDA, BTC, SPY)."
 )
 p(
-    "<b>4. Robustez de la interfaz.</b> Si Farside falla, la portada y la página Cripto se "
-    "caen. Farside es scraping de HTML y su último día a veces llega incompleto."
+    "<b>4. El destino casi nunca tiene flujo real.</b> El radar de destinos (sección 10) baja "
+    "al nivel de activo, pero fuera de BTC y ETH todo lo que dice del destino es presión y precio."
 )
 p(
-    "<b>5. La lectura automática de Cripto no tiene umbral</b>, y las stablecoins también "
-    "cambian por usos ajenos a la inversión en cripto (pagos, tesorería)."
+    "<b>5. Dependencia de Farside.</b> <i>Mitigado:</i> si falla, las páginas cargan igual y "
+    "avisan qué falta. Sigue siendo scraping de HTML y su último día a veces llega incompleto."
 )
-p("<b>6. Operación.</b> El proyecto no está en git y la actualización es manual.")
+p(
+    "<b>6. Las stablecoins</b> también cambian por usos ajenos a la inversión en cripto (pagos, "
+    "tesorería). <i>Mitigado en parte:</i> la lectura automática de Cripto ya usa umbrales "
+    "mínimos."
+)
 
-h1("11. Recomendaciones y hoja de ruta")
+h1("12. Recomendaciones y hoja de ruta")
 tabla(
     [
         ["Estado", "Acción", "Por qué"],
@@ -1676,14 +1973,19 @@ tabla(
             "Flujos reales confiables y con historia",
         ],
         [
-            "Pendiente",
-            "Proteger portada y Cripto si falta una fuente; tarea diaria programada",
+            "Hecho",
+            "Páginas protegidas si falta una fuente; tarea diaria programada (lun–vie 20:00)",
             "Robustez y que no haya huecos",
         ],
         [
-            "Pendiente",
+            "Hecho",
             "Umbral mínimo en la lectura automática de Cripto",
             "Evitar conclusiones por cambios triviales",
+        ],
+        [
+            "Hecho",
+            "Radar de destinos v0: chequeos por activo individual",
+            "Responder a qué activo concreto va el dinero, no solo a qué canasta",
         ],
         ["Fase 5", "Backtest del índice: ¿anticipa el ratio a 20 días?", "Calibrar los umbrales"],
     ],
@@ -1692,13 +1994,15 @@ tabla(
 h2("Hoja de ruta prevista por el proyecto")
 bullets(
     [
-        "<b>Fase 1.5</b> (en curso): los arreglos de la tabla anterior.",
+        "<b>Fase 1.5</b> (casi completa): los arreglos de la tabla anterior; falta el AUM de "
+        "los emisores.",
         "<b>Fase 2</b>: derivados (open interest, funding, liquidaciones), liquidez de la Fed (FRED: "
         "RRP, TGA, balance) y un <b>clasificador de caídas</b>: rotación, risk-off a cash, "
         "desapalancamiento o contracción de liquidez. Página <i>Eventos</i>.",
         "<b>Fase 3</b>: atención (Google Trends, Wikipedia) dentro del índice de rotación.",
-        "<b>Fase 4</b>: radar de destinos por activo individual: traspaso de flujos de ETFs a sus "
-        "componentes (acciones) y flujos on-chain por cadena y token (cripto).",
+        "<b>Fase 4</b>: radar de destinos por activo individual. <i>La v0 ya existe</i> "
+        "(sección 10); faltan el universo ampliable, el traspaso de flujos de ETFs a sus "
+        "componentes y los flujos on-chain por cadena y token.",
         "<b>Fase 5</b>: validación estadística (estudios de eventos, backtest) y alertas.",
     ]
 )
@@ -1711,7 +2015,7 @@ p(
 
 # ---------- 12 ----------
 story.append(PageBreak())
-h1("12. Guía rápida de uso diario")
+h1("13. Guía rápida de uso diario")
 h2("Comandos (PowerShell, en la carpeta del proyecto)")
 tabla(
     [
@@ -1723,6 +2027,8 @@ tabla(
         [".\\run.ps1 dash", "Abre el dashboard en http://localhost:8501"],
         [".\\run.ps1 test", "Corre las pruebas"],
         [".\\run.ps1 lint", "Revisa estilo con ruff"],
+        [".\\run.ps1 guia", "Regenera esta guía en PDF"],
+        [".\\run.ps1 programar", "Registra la actualización automática (lun–vie 20:00)"],
     ],
     [5, 12],
 )
@@ -1735,7 +2041,9 @@ bullets(
         "contradice? Una canasta que sube con presión vendedora es una subida débil.",
         "<b>3. Rotación</b>: revisar el par que interesa (por defecto Cripto → IA). Ver qué "
         "componente mueve el índice, no solo el número final.",
-        "<b>4. Confirmar con los niveles de evidencia</b>: ¿la historia se sostiene con flujos "
+        "<b>4. Radar</b>: si hay salida de un tema, ¿algún activo concreto es destino probable? "
+        "¿Con volumen creciente? ¿Coinciden varios de la misma canasta?",
+        "<b>5. Confirmar con los niveles de evidencia</b>: ¿la historia se sostiene con flujos "
         "reales o solo con precio?",
     ]
 )
@@ -1794,6 +2102,17 @@ tabla(
             "Correlación móvil de 60 días",
         ],
         [
+            '"HUT sube 29% en un mes, ahí va el dinero de cripto"',
+            "Sube sin presión suficiente, con poco volumen y cada vez más correlacionada con "
+            "cripto",
+            "Veredicto y chequeos del Radar; Volumen ×",
+        ],
+        [
+            '"NVDA tiene el doble de volumen, está entrando dinero"',
+            "El volumen cuenta compras y ventas; si el precio cae, domina la venta",
+            "Rendimiento y presión junto al volumen",
+        ],
+        [
             '"El índice dice moderada, hay rotación"',
             "Un índice de +20 con 1 de 3 chequeos es poca evidencia",
             "Cuántos chequeos cumple y la distancia con el relativo",
@@ -1842,6 +2161,12 @@ tabla(
             "3",
             "¿La correlación sube (se mueven juntos) o baja (compiten)?",
             "Rotación",
+            "<br/><br/><br/>",
+        ],
+        [
+            "4",
+            "¿Qué activos concretos son destino probable? ¿Con volumen > 1?",
+            "Radar",
             "<br/><br/><br/>",
         ],
         [

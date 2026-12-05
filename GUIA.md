@@ -33,6 +33,7 @@ Todo indica **rotación probable**, no el rastreo literal del mismo dólar.
 | Panorama | Rendimiento por canasta, presión compradora y flujos de AUM |
 | Cripto | ¿Sale dinero real (ETFs) o se queda en stablecoins? Lectura automática |
 | Rotación temática | Índice −100..+100 entre dos temas (p. ej. cripto → IA), ratio y correlación |
+| Radar de destinos | Por activo individual: ¿qué acción, ETF o cripto recibe el capital que sale de un tema? |
 
 ## Estructura
 
@@ -43,7 +44,7 @@ ui/comun.py             carga cacheada + estilo de gráficos
 core/                   config, caché parquet, fechas (24/7 vs L-V), métricas
 fuentes/cripto/         etf_flows.py (Farside), stablecoins.py (DefiLlama)
 fuentes/bolsa/          precios.py (Yahoo), aum.py (foto diaria de AUM)
-analisis/               fuerza_relativa, flujos, indice_rotacion
+analisis/               fuerza_relativa, flujos, indice_rotacion, radar
 temas/canastas.yaml     ← definición de canastas: agregar un tema = editar este archivo
 scripts/actualizar_datos.py
 data/raw/               caché local (parquet)
@@ -86,6 +87,13 @@ tests/
     3. su correlación de 60 días con el otro tema bajó frente a hace una ventana (se desacoplan).
   - Lectura: ±20 moderado, ±50 fuerte. Los chequeos son binarios, así que el índice se mueve
     a saltos de un tercio del relativo.
+- **Radar de destinos (v0)**: para cada activo fuera del tema de origen, en la misma ventana:
+  1. sube (retorno > 0); 2. presión propia ≥ +0.1; 3. su correlación de 60 días con el índice
+  del origen bajó frente a hace una ventana; 4. flujo real positivo en dólares (solo con dato
+  confiable: hoy BTC-USD y ETH-USD vía Farside). Confirmación = chequeos cumplidos / con dato.
+  Veredicto: no sube → *No absorbe (cae)*; sube y confirmación ≥ 2/3 → *Destino probable*; el
+  resto → *Débil*. Nivel de evidencia: 1 con flujo real, 2 con presión, 3 solo precio. *Volumen ×*
+  = volumen en dólares de la ventana / el de los 60 días previos.
 
 ## Hoja de ruta
 
