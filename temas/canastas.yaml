@@ -1,0 +1,50 @@
+# Canastas temáticas. Agregar un tema = agregar un bloque aquí (sin tocar código).
+#   nombre:  etiqueta en el dashboard
+#   color:   fijo por canasta (no cambia aunque filtres)
+#   tickers: símbolos de Yahoo Finance; el índice de la canasta es equiponderado
+#   etfs:    ETFs a los que se les guarda el AUM diario (para flujos reales desde hoy en adelante)
+#
+# Los flujos REALES de cripto (ETFs spot BTC/ETH y stablecoins) vienen de Farside y DefiLlama.
+
+canastas:
+  cripto:
+    nombre: Cripto
+    color: "#f47230"
+    tickers: [BTC-USD, ETH-USD]
+    etfs: [IBIT, FBTC, ETHA]
+  ia:
+    nombre: IA / Semis
+    color: "#257de0"
+    tickers: [SMH, SOXX, AIQ, BOTZ, NVDA, AVGO]
+    etfs: [SMH, SOXX, AIQ, BOTZ]
+  acciones:
+    nombre: Acciones amplio
+    color: "#00b894"
+    tickers: [SPY, QQQ]
+    etfs: [SPY, QQQ]
+  oro:
+    nombre: Oro
+    color: "#f2a600"
+    tickers: [GLD, IAU]
+    etfs: [GLD, IAU]
+  bonos:
+    nombre: Bonos largos
+    color: "#6a4ce2"
+    tickers: [TLT, IEF]
+    etfs: [TLT, IEF]
+  cash:
+    nombre: Cash (T-bills)
+    color: "#ee7fac"
+    tickers: [BIL, SHV, SGOV]
+    etfs: [BIL, SHV, SGOV]
+  puente:
+    nombre: Mineras → IA
+    color: "#008a17"
+    tickers: [IREN, CORZ, HUT, WULF, CIFR]
+    etfs: []
+
+# Ticker que define los días hábiles de bolsa (para alinear cripto 24/7 con bolsa L-V)
+referencia_calendario: SPY
+
+# Inicio del histórico de precios
+inicio: "2023-01-01"

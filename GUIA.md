@@ -1,0 +1,79 @@
+# Flujo de Capital: guía
+
+¿Hacia dónde rota el capital y el interés del mercado? Cripto, IA, acciones, oro, bonos y cash.
+
+## Uso
+
+```powershell
+.\run.ps1 actualizar   # descarga todo (correr 1 vez al día, idealmente después del cierre de bolsa)
+.\run.ps1 dash         # abre el dashboard en http://localhost:8501
+.\run.ps1 test         # tests
+.\run.ps1 lint         # ruff
+```
+
+La primera vez, `uv` crea el entorno en `%USERPROFILE%\.venvs\flujo-capital` (fuera de Drive).
+
+## Idea central
+
+**La capitalización no es dinero.** Cuando BTC cae, casi toda la capitalización perdida
+desaparece (es una revaluación). Lo único que puede rotar a otro mercado es el **flujo neto
+real**. Por eso el proyecto mide:
+
+1. **Flujos reales**: creaciones y redenciones de ETFs spot BTC/ETH, oferta de stablecoins y AUM de ETFs.
+2. **Presión (proxy)**: money flow tipo Chaikin por canasta. No son dólares.
+3. **Fuerza relativa**: qué canasta le gana a cuál.
+
+Todo indica **rotación probable**, no el rastreo literal del mismo dólar.
+
+## Páginas
+
+| Página | Pregunta |
+|---|---|
+| Portada | Resumen y cómo leer el dashboard |
+| Panorama | Rendimiento por canasta, presión compradora y flujos de AUM |
+| Cripto | ¿Sale dinero real (ETFs) o se queda en stablecoins? Lectura automática |
+| Rotación temática | Índice −100..+100 entre dos temas (p. ej. cripto → IA), ratio y correlación |
+
+## Estructura
+
+```
+app.py                  portada de Streamlit
+pages/                  páginas del dashboard
+ui/comun.py             carga cacheada + estilo de gráficos
+core/                   config, caché parquet, fechas (24/7 vs L-V), métricas
+fuentes/cripto/         etf_flows.py (Farside), stablecoins.py (DefiLlama)
+fuentes/bolsa/          precios.py (Yahoo), aum.py (foto diaria de AUM)
+analisis/               fuerza_relativa, flujos, indice_rotacion
+temas/canastas.yaml     ← definición de canastas: agregar un tema = editar este archivo
+scripts/actualizar_datos.py
+data/raw/               caché local (parquet)
+tests/
+```
+
+## Fuentes
+
+| Dato | Fuente | Histórico |
+|---|---|---|
+| Flujos ETF spot BTC | Farside (`bitcoin-etf-flow-all-data`) | desde ene-2024 |
+| Flujos ETF spot ETH | Farside (`ethereum-etf-flow-all-data`) | desde jul-2024 |
+| Oferta de stablecoins | DefiLlama | completo |
+| Precios y volumen | Yahoo Finance | desde `inicio` en canastas.yaml |
+| AUM de ETFs tradicionales | Yahoo Finance (`totalAssets`) | **se construye desde el primer `actualizar`** |
+
+## Metodología
+
+- **Índice de canasta**: promedio equiponderado de los retornos diarios de sus tickers, base 100.
+  Alineado a días hábiles de bolsa; para cripto se toma el cierre de ese día.
+- **Presión**: Σ(CLV × volumen $) / Σ(volumen $) en la ventana. CLV = dónde cierra el precio dentro
+  del rango del día (−1 en el mínimo, +1 en el máximo). Los fines de semana de cripto se suman al lunes.
+- **Flujo implícito de AUM**: `AUM_t − AUM_{t−1} × precio_t/precio_{t−1}`.
+- **Índice de rotación (v1)**: promedio de z-scores (contra el último año) de:
+  rendimiento relativo, presión relativa y, si interviene cripto, flujo de ETFs cripto.
+  Se calcula como `100 × tanh(z̄/2)`. Lectura: ±20 moderado, ±50 fuerte.
+
+## Hoja de ruta
+
+- **Fase 2**: derivados (open interest, funding, liquidaciones en Binance/Bybit), liquidez de la
+  Fed (FRED: RRP, TGA, balance) y un clasificador de caídas: rotación / risk-off a cash /
+  desapalancamiento / contracción de liquidez. Página *Eventos*.
+- **Fase 3**: atención (Google Trends, visitas en Wikipedia) dentro del índice de rotación.

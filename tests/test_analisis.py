@@ -1,0 +1,99 @@
+import numpy as np
+import pandas as pd
+
+from analisis import indice_rotacion
+from analisis.fuerza_relativa import indice_canasta, retornos_ventanas
+from core.fechas import acumular_a_dias_bolsa
+from core.metricas import money_flow_diario
+from fuentes.bolsa.aum import flujos_implicitos
+from fuentes.cripto.etf_flows import _numero, parsear_tabla
+from fuentes.cripto.stablecoins import parsear
+
+
+def test_numero_farside():
+    assert _numero("(329.7)") == -329.7
+    assert _numero("1,234.5") == 1234.5
+    assert _numero("-") == 0.0
+    assert np.isnan(_numero("abc"))
+
+
+def test_parsear_tabla_farside_descarta_filas_no_fecha():
+    html = """<table><tr><th>Date</th><th>IBIT</th><th>Total</th></tr>
+    <tr><td>Fee</td><td>0.25%</td><td></td></tr>
+    <tr><td>24 Nov 2026</td><td>(175.3)</td><td>(231.4)</td></tr>
+    <tr><td>25 Nov 2026</td><td>10.0</td><td>-</td></tr>
+    <tr><td>Total</td><td>61484</td><td>51268</td></tr></table>"""
+    df = parsear_tabla(html)
+    assert list(df.index.strftime("%Y-%m-%d")) == ["2026-11-24", "2026-11-25"]
+    assert df.loc["2026-11-24", "Total"] == -231.4
+    assert df.loc["2026-11-25", "Total"] == 0.0
+
+
+def test_stablecoins_parsear():
+    s = parsear([{"date": "1795910400", "totalCirculatingUSD": {"peggedUSD": 2.8e11}}])
+    assert s.iloc[0] == 2.8e11
+
+
+def test_fin_de_semana_se_suma_al_lunes():
+    dias = pd.DatetimeIndex(["2026-11-27", "2026-11-30"])  # viernes, lunes
+    s = pd.Series(
+        [1.0, 2.0, 3.0, 4.0],
+        index=pd.to_datetime(["2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30"]),
+    )
+    out = acumular_a_dias_bolsa(s, dias)
+    assert out.tolist() == [1.0, 9.0]
+
+
+def test_money_flow_signo():
+    d = pd.DataFrame(
+        {"open": [10, 10], "high": [11, 11], "low": [9, 9], "close": [11, 9], "volume": [100, 100]}
+    )
+    mf = money_flow_diario(d)["money_flow"]
+    assert mf.iloc[0] > 0 > mf.iloc[1]
+
+
+def test_indice_canasta_equiponderado():
+    c = pd.DataFrame(
+        {"A": [100, 110], "B": [100, 90]}, index=pd.date_range("2026-01-01", periods=2)
+    )
+    idx = indice_canasta(c, ("A", "B", "NO_EXISTE"))
+    assert idx.iloc[-1] == 100  # +10% y -10% → promedio 0
+
+
+def test_retornos_ventanas():
+    idx = pd.DataFrame({"x": np.linspace(100, 200, 300)})
+    r = retornos_ventanas(idx, {"1 semana": 5})
+    assert r.loc["x", "1 semana"] > 0
+
+
+def test_flujo_implicito_separa_precio_de_flujo():
+    fotos = pd.DataFrame(
+        {
+            "fecha": pd.to_datetime(["2026-11-27", "2026-11-30"]),
+            "ticker": ["GLD", "GLD"],
+            "aum": [1000.0, 1150.0],
+            "precio": [100.0, 110.0],
+        }
+    )
+    f = flujos_implicitos(fotos)
+    assert f["flujo"].iloc[0] == 1150.0 - 1100.0  # 100 de subida por precio, 50 de flujo
+
+
+def test_indice_rotacion_acotado_y_direccion():
+    n = 400
+    fechas = pd.bdate_range("2025-01-01", periods=n)
+    rng = np.random.default_rng(0)
+    base = np.cumsum(rng.normal(0, 0.01, n))
+    idx = pd.DataFrame(
+        {
+            "cripto": 100 * np.exp(base - np.linspace(0, 0.5, n)),
+            "ia": 100 * np.exp(base + np.linspace(0, 0.5, n)),
+        },
+        index=fechas,
+    )
+    pres = pd.DataFrame({"cripto": -0.1, "ia": 0.1}, index=fechas)
+    comp = indice_rotacion.calcular(idx, pres, "cripto", "ia", 20)
+    assert comp["indice"].between(-100, 100).all()
+    # rotación sostenida hacia IA con aceleración al final → índice final positivo
+    idx.iloc[-20:, 1] *= np.linspace(1, 1.3, 20)
+    assert indice_rotacion.calcular(idx, pres, "cripto", "ia", 20)["indice"].iloc[-1] > 0
