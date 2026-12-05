@@ -66,6 +66,9 @@ tests/
   Alineado a días hábiles de bolsa; para cripto se toma el cierre de ese día.
 - **Presión**: Σ(CLV × volumen $) / Σ(volumen $) en la ventana. CLV = dónde cierra el precio dentro
   del rango del día (−1 en el mínimo, +1 en el máximo). Los fines de semana de cripto se suman al lunes.
+- **Lectura automática de Cripto**: cruza el flujo de ETFs spot y el cambio de stablecoins en la
+  ventana (matriz 3×3). ETFs neutrales dentro de ±$25M por día hábil (±$500M en 20 días);
+  stablecoins estables dentro de ±0.5% de su oferta. Así un cambio trivial no cuenta como señal.
 - **Flujo implícito de AUM**: `AUM_t − AUM_{t−1} × precio_t/precio_{t−1}`, por tramo entre dos
   fotos (las de fin de semana cuentan como del viernes). **Validación**: en los ETFs que también
   están en Farside (IBIT, FBTC, ETHA…) se compara con el flujo real del mismo tramo; coincide si

@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 
 from analisis import indice_rotacion
-from analisis.flujos import validar_aum
+from analisis.flujos import clasificar_cripto, validar_aum
 from analisis.fuerza_relativa import indice_canasta, retornos_ventanas
 from core.fechas import acumular_a_dias_bolsa
 from core.metricas import money_flow_diario
@@ -220,3 +220,33 @@ def test_validar_aum_sin_control():
     assert validar_aum(pd.DataFrame(columns=["fecha", "ticker", "flujo"]), None, None)[0] == (
         "sin_control"
     )
+
+
+# --- Lectura automática de Cripto con umbrales ---------------------------------------------
+
+
+def test_clasificar_cripto_cambios_pequenos_son_neutrales():
+    # 20 días: umbral ETF = 25 $M × 20 = 500 $M; stablecoins: 0.5% de 280,000 $M = 1,400 $M
+    lect = clasificar_cripto(flujo_etf_m=-300, cambio_st_m=900, oferta_st_m=280_000, ventana=20)
+    assert (lect.etf, lect.stablecoins) == ("neutral", "estable")
+    assert "Sin señal" in lect.mensaje
+
+
+def test_clasificar_cripto_risk_off():
+    lect = clasificar_cripto(-8_200, -13_000, 280_000, 20)
+    assert (lect.etf, lect.stablecoins) == ("sale", "cae")
+    assert "risk-off" in lect.mensaje
+
+
+def test_clasificar_cripto_umbral_escala_con_la_ventana():
+    assert clasificar_cripto(-300, 0, 280_000, 5).etf == "sale"  # 5 días: umbral 125 $M
+    assert clasificar_cripto(-300, 0, 280_000, 20).etf == "neutral"
+
+
+def test_clasificar_cripto_cubre_las_nueve_combinaciones():
+    mensajes = {
+        clasificar_cripto(e, s, 280_000, 20).mensaje
+        for e in (-1_000, 0, 1_000)
+        for s in (-5_000, 0, 5_000)
+    }
+    assert len(mensajes) == 9

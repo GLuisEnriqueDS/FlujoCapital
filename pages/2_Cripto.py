@@ -3,6 +3,7 @@
 import plotly.graph_objects as go
 import streamlit as st
 
+from analisis.flujos import clasificar_cripto
 from ui.comun import barras_flujo, cargar, estilo, nota_actualizacion, selector_periodo
 
 st.set_page_config(page_title="Cripto · Flujo de Capital", page_icon="🔀", layout="wide")
@@ -55,22 +56,13 @@ if flujo_v is None or cambio_st is None:
         "Corre `.\\run.ps1 actualizar`; si la fuente sigue fallando, usa los gráficos "
         "disponibles abajo."
     )
-elif flujo_v < 0 and cambio_st > 0:
-    st.info(
-        "**Salida de ETFs pero las stablecoins crecen**: parte del capital se queda dentro "
-        "de cripto esperando. Más parecido a toma de ganancias/rotación interna que a huida."
-    )
-elif flujo_v < 0:
-    st.info(
-        "**Salida de ETFs y stablecoins estancadas o cayendo**: dinero real saliendo del "
-        "ecosistema (risk-off cripto). Revisa *Panorama* para ver qué canastas lo reciben."
-    )
-elif cambio_st > 0:
-    st.info("**Entra dinero por ambos lados**: acumulación; capital nuevo llegando a cripto.")
 else:
-    st.info(
-        "**ETFs con entradas, stablecoins sin crecer**: rotación desde stablecoins/cripto "
-        "nativo hacia BTC vía ETFs o compras institucionales."
+    lect = clasificar_cripto(flujo_v, cambio_st, st_["oferta_b"].iloc[-1] * 1e3, ventana)
+    st.info(lect.mensaje)
+    st.caption(
+        f"ETFs: **{lect.etf}** (neutral dentro de ±${lect.umbral_etf_m:,.0f}M en {ventana} días "
+        f"hábiles) · Stablecoins: **{lect.stablecoins}** (estable dentro de "
+        f"±${lect.umbral_stables_m:,.0f}M, el 0.5% de la oferta)."
     )
 
 # --- Flujos ETF ---------------------------------------------------------------------------

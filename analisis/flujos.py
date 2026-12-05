@@ -7,6 +7,8 @@ Proxy   = presión compradora/vendedora inferida de dónde cierra el precio con 
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import pandas as pd
 
 from core.config import Canasta
@@ -59,6 +61,57 @@ def presion(
         den = dv[cols].sum(axis=1).rolling(ventana).sum()
         out[k] = num / den.where(den > 0)
     return pd.DataFrame(out)
+
+
+UMBRAL_ETF_M_POR_DIA = 25.0  # $M por día hábil: flujos de ETFs menores son ruido
+UMBRAL_STABLES_REL = 0.005  # 0.5% de la oferta de stablecoins en la ventana
+
+_LECTURAS_CRIPTO = {
+    ("sale", "crece"): "**Salida de ETFs pero las stablecoins crecen**: parte del capital se "
+    "queda dentro de cripto esperando. Más parecido a toma de ganancias o rotación interna que "
+    "a huida.",
+    ("sale", "estable"): "**Salida de ETFs con stablecoins estables**: sale dinero institucional; "
+    "el lado cripto nativo no se mueve. Vigila si las stablecoins empiezan a caer.",
+    ("sale", "cae"): "**Salida de ETFs y stablecoins cayendo**: dinero real saliendo del "
+    "ecosistema por ambos lados (risk-off cripto). Revisa *Panorama* para ver qué canastas lo "
+    "reciben.",
+    ("neutral", "crece"): "**Stablecoins crecen sin movimiento en ETFs**: llega capital por el "
+    "lado cripto nativo, todavía sin desplegarse.",
+    ("neutral", "estable"): "**Sin señal**: flujos de ETFs y stablecoins dentro del rango normal.",
+    ("neutral", "cae"): "**Stablecoins se redimen sin movimiento en ETFs**: sale dinero por el "
+    "lado cripto nativo, no por el institucional.",
+    ("entra", "crece"): "**Entra dinero por ambos lados**: acumulación; capital nuevo llegando "
+    "a cripto.",
+    ("entra", "estable"): "**Entradas en ETFs con stablecoins estables**: compras "
+    "institucionales; el lado cripto nativo no se mueve.",
+    ("entra", "cae"): "**ETFs con entradas, stablecoins cayendo**: rotación desde stablecoins o "
+    "cripto nativo hacia BTC/ETH vía ETFs.",
+}
+
+
+@dataclass(frozen=True)
+class LecturaCripto:
+    etf: str  # sale / neutral / entra
+    stablecoins: str  # cae / estable / crece
+    mensaje: str
+    umbral_etf_m: float
+    umbral_stables_m: float
+
+
+def clasificar_cripto(
+    flujo_etf_m: float, cambio_st_m: float, oferta_st_m: float, ventana: int
+) -> LecturaCripto:
+    """Lectura automática de la página Cripto con umbrales mínimos, para que un cambio
+    trivial no cuente igual que uno grande.
+
+    ETFs: 'sale' / 'entra' solo si |flujo| supera UMBRAL_ETF_M_POR_DIA × ventana.
+    Stablecoins: 'cae' / 'crece' solo si |cambio| supera UMBRAL_STABLES_REL × oferta.
+    """
+    u_etf = UMBRAL_ETF_M_POR_DIA * ventana
+    u_st = UMBRAL_STABLES_REL * oferta_st_m
+    etf = "sale" if flujo_etf_m < -u_etf else "entra" if flujo_etf_m > u_etf else "neutral"
+    st_ = "cae" if cambio_st_m < -u_st else "crece" if cambio_st_m > u_st else "estable"
+    return LecturaCripto(etf, st_, _LECTURAS_CRIPTO[(etf, st_)], u_etf, u_st)
 
 
 TOLERANCIA_ABS_M = 50.0  # $M: diferencias menores se consideran ruido de redondeo/horario
