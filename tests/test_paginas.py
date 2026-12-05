@@ -14,7 +14,13 @@ from streamlit.testing.v1 import AppTest
 from core import cache, config
 
 RAIZ = Path(__file__).resolve().parent.parent
-PAGINAS = ["app.py", "pages/1_Panorama.py", "pages/2_Cripto.py", "pages/3_Rotacion_Tematica.py"]
+PAGINAS = [
+    "app.py",
+    "pages/1_Panorama.py",
+    "pages/2_Cripto.py",
+    "pages/3_Rotacion_Tematica.py",
+    "pages/4_Radar_Destinos.py",
+]
 
 
 def _precios_sinteticos() -> pd.DataFrame:

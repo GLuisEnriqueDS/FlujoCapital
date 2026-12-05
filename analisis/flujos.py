@@ -38,6 +38,27 @@ def stablecoins_cambio(s: pd.Series) -> pd.DataFrame:
     return pd.DataFrame({"oferta_b": s / 1e9, "cambio_m": s.diff() / 1e6})
 
 
+def _mf_dv(precios: pd.DataFrame, dias: pd.DatetimeIndex) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Money flow y volumen en dólares diarios por ticker (fecha × ticker), con lo operado en
+    fin de semana (cripto) sumado al siguiente día de bolsa."""
+    mf, dv = {}, {}
+    for tk, d in precios.groupby("ticker"):
+        diario = money_flow_diario(d)
+        mf[tk] = acumular_a_dias_bolsa(diario["money_flow"], dias)
+        dv[tk] = acumular_a_dias_bolsa(diario["dollar_volume"], dias)
+    return pd.DataFrame(mf), pd.DataFrame(dv)
+
+
+def presion_por_ticker(
+    precios: pd.DataFrame, dias: pd.DatetimeIndex, ventana: int = 20
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Presión compradora móvil por activo individual en [-1, 1] y su volumen diario en
+    dólares (ambos fecha × ticker)."""
+    mf, dv = _mf_dv(precios, dias)
+    den = dv.rolling(ventana).sum()
+    return mf.rolling(ventana).sum() / den.where(den > 0), dv
+
+
 def presion(
     precios: pd.DataFrame, canastas: dict[str, Canasta], dias: pd.DatetimeIndex, ventana: int = 20
 ) -> pd.DataFrame:
@@ -46,12 +67,7 @@ def presion(
     > 0: el dinero cierra comprando (precio cierra en la parte alta del rango con volumen).
     < 0: el dinero cierra vendiendo.
     """
-    mf, dv = {}, {}
-    for tk, d in precios.groupby("ticker"):
-        diario = money_flow_diario(d)
-        mf[tk] = acumular_a_dias_bolsa(diario["money_flow"], dias)
-        dv[tk] = acumular_a_dias_bolsa(diario["dollar_volume"], dias)
-    mf, dv = pd.DataFrame(mf), pd.DataFrame(dv)
+    mf, dv = _mf_dv(precios, dias)
     out = {}
     for k, c in canastas.items():
         cols = [t for t in c.tickers if t in mf.columns]
