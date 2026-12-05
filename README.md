@@ -39,6 +39,18 @@ una recomendación de inversión.
 .\run.ps1 lint         # ruff
 ```
 
+### Actualización automática
+
+```powershell
+.\run.ps1 programar          # tarea de Windows de lunes a viernes a las 20:00 (hora local)
+.\run.ps1 programar 21:30    # otra hora
+.\run.ps1 desprogramar       # quitarla
+```
+
+La tarea ejecuta `.\run.ps1 diario`, que corre `actualizar` y agrega la salida a
+`logs\actualizar.log`. Si la PC estaba apagada a esa hora, corre al encenderla. Necesita la
+sesión de Windows iniciada y Google Drive montado.
+
 La primera vez, `uv` crea el entorno virtual en `%USERPROFILE%\.venvs\flujo-capital`, fuera de
 la carpeta del proyecto, para que Google Drive no sincronice miles de archivos.
 
@@ -93,8 +105,9 @@ está en [GUIA.md](GUIA.md).
 ## Hoja de ruta
 
 - **Fase 1.5**: arreglos (~~índice de rotación con confirmación absoluta~~ hecho,
-  ~~validación del AUM contra Farside~~ hecho, AUM desde los emisores, robustez ante fuentes
-  caídas, actualización programada).
+  ~~validación del AUM contra Farside~~ hecho, ~~robustez ante fuentes caídas~~ hecho,
+  ~~umbrales en la lectura de Cripto~~ hecho, ~~actualización programada~~ hecho (local), AUM
+  desde los emisores). Más adelante, mover la actualización a la nube (GCP).
 - **Fase 2**: derivados (open interest, funding, liquidaciones), liquidez de la Fed (FRED) y un
   clasificador de caídas: rotación, risk-off a cash, desapalancamiento o contracción de liquidez.
 - **Fase 3**: atención (Google Trends, Wikipedia) dentro del índice de rotación.

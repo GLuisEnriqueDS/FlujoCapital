@@ -7,3 +7,6 @@ __pycache__/
 # Documentos generados (guía en PDF y sus gráficos)
 FlujoCapital_Guia*.pdf
 graf/
+
+# Logs de la actualización diaria
+logs/
