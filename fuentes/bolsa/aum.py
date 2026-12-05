@@ -49,6 +49,7 @@ def anexar(historico: pd.DataFrame | None, nueva: pd.DataFrame) -> pd.DataFrame:
     if historico is None or historico.empty:
         return nueva.reset_index(drop=True)
     todo = pd.concat([historico, nueva], ignore_index=True)
+    todo["fecha"] = dia_habil(todo["fecha"])  # fotos viejas de fin de semana → viernes
     return (
         todo.drop_duplicates(subset=["fecha", "ticker"], keep="last")
         .sort_values(["ticker", "fecha"])

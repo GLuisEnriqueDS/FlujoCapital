@@ -6,7 +6,7 @@ from analisis.flujos import clasificar_cripto, validar_aum
 from analisis.fuerza_relativa import indice_canasta, retornos_ventanas
 from core.fechas import acumular_a_dias_bolsa
 from core.metricas import money_flow_diario
-from fuentes.bolsa.aum import flujos_implicitos
+from fuentes.bolsa.aum import anexar, flujos_implicitos
 from fuentes.cripto.etf_flows import _numero, parsear_tabla
 from fuentes.cripto.stablecoins import parsear
 
@@ -250,3 +250,15 @@ def test_clasificar_cripto_cubre_las_nueve_combinaciones():
         for s in (-5_000, 0, 5_000)
     }
     assert len(mensajes) == 9
+
+
+def test_anexar_normaliza_fechas_y_gana_la_foto_nueva():
+    historico = pd.DataFrame(
+        {"fecha": pd.to_datetime(["2026-12-05"]), "ticker": ["GLD"], "aum": [1.0], "precio": [1.0]}
+    )  # sábado, guardada antes de normalizar
+    nueva = pd.DataFrame(
+        {"fecha": pd.to_datetime(["2026-12-04"]), "ticker": ["GLD"], "aum": [2.0], "precio": [1.0]}
+    )
+    todo = anexar(historico, nueva)
+    assert len(todo) == 1
+    assert todo["fecha"].iloc[0] == pd.Timestamp("2026-12-04") and todo["aum"].iloc[0] == 2.0
