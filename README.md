@@ -39,6 +39,18 @@ una recomendación de inversión.
 .\run.ps1 lint         # ruff
 ```
 
+### Guía en PDF
+
+```powershell
+.\run.ps1 guia                         # genera FlujoCapital_Guia.pdf (no se versiona)
+.\run.ps1 guia --corte 2026-12-04      # fecha de corte del caso de estudio (la de defecto)
+```
+
+Explica conceptos, páginas y fórmulas, y trae una lectura guiada de los datos al 4-dic-2026.
+Es un **caso de estudio con fecha de corte fija**: con otra fecha los números se recalculan
+pero el texto interpretativo de la Parte II no, así que para lecturas nuevas usa la hoja de
+trabajo de la sección 12. Requiere Windows (fuentes Arial).
+
 ### Actualización automática
 
 ```powershell

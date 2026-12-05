@@ -18,6 +18,7 @@ switch ($Task) {
     "dash"       { uv run streamlit run app.py @Rest }
     "test"       { uv run pytest @Rest }
     "lint"       { uv run ruff check . ; uv run ruff format --check . }
+    "guia"       { uv run --group guia python -m scripts.generar_guia @Rest }
     "diario" {
         $log = Join-Path $PSScriptRoot "logs\actualizar.log"
         New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
@@ -48,5 +49,5 @@ switch ($Task) {
         Unregister-ScheduledTask -TaskName $NombreTarea -Confirm:$false
         Write-Output "Tarea '$NombreTarea' eliminada."
     }
-    default { Write-Error "Tarea desconocida: $Task (usa actualizar, dash, test, lint, diario, programar o desprogramar)" }
+    default { Write-Error "Tarea desconocida: $Task (usa actualizar, dash, test, lint, guia, diario, programar o desprogramar)" }
 }
